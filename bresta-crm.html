@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bresta — CRM y Trabajos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>html,body{margin:0;padding:0;}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+/* ============================================================
+   SUPABASE CONFIGURACIÓN
+   ============================================================ */
+const SUPABASE_URL = 'https://pcjlxkkshfzhcpbrtdra.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBjamx4a2tzaGZ6aGNwYnJ0ZHJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzOTg1NTAsImV4cCI6MjA5OTk3NDU1MH0.Tv7ywjxid7IgSl2O1uiWlk43eaAPf8TbJ5dz1Hyj_X0';
+
+const supabase = supabaseClient.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ============================================================
+   FUNCIONES DE BASE DE DATOS
+   ============================================================ */
+const db = {
+  async getAll(table) {
+    const { data, error } = await supabase.from(table).select('*').order('created_at', { ascending: false });
+    if (error) { console.error('Supabase error:', error); return []; }
+    return data || [];
+  },
+  
+  async insert(table, record) {
+    const { data, error } = await supabase.from(table).insert(record).select().single();
+    if (error) { console.error('Supabase insert error:', error); return null; }
+    return data;
+  },
+  
+  async update(table, id, patch) {
+    const { data, error } = await supabase.from(table).update(patch).eq('id', id).select().single();
+    if (error) { console.error('Supabase update error:', error); return null; }
+    return data;
+  },
+  
+  async delete(table, id) {
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) { console.error('Supabase delete error:', error); return false; }
+    return true;
+  }
+};
+
+/* ============================================================
+   ÍCONOS LOCALES
+   ============================================================ */
+const Icon = ({ path, size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    {path}
+  </svg>
+);
+const Plus = ({ size }) => <Icon size={size} path={<><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>} />;
+const Trash2 = ({ size }) => <Icon size={size} path={<><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></>} />;
+const Search = ({ size }) => <Icon size={size} path={<><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></>} />;
+const Copy = ({ size }) => <Icon size={size} path={<><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>} />;
+const Mail = ({ size }) => <Icon size={size} path={<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 6-10 7L2 6" /></>} />;
+const Check = ({ size }) => <Icon size={size} path={<polyline points="20 6 9 17 4 12" />} />;
+const Home = ({ size, color }) => <span style={{ color }}><Icon size={size} path={<><path d="m3 9 9-7 9 7" /><path d="M9 22V12h6v10" /><path d="M4 10v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10" /></>} /></span>;
+const Users = ({ size }) => <Icon size={size} path={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>} />;
+const FileText = ({ size }) => <Icon size={size} path={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></>} />;
+const X = ({ size }) => <Icon size={size} path={<><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>} />;
+const ChevronRight = ({ size, color }) => <span style={{ color }}><Icon size={size} path={<polyline points="9 18 15 12 9 6" />} /></span>;
+const ClipboardList = ({ size }) => <Icon size={size} path={<><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3" /><line x1="8" y1="11" x2="16" y2="11" /><line x1="8" y1="15" x2="16" y2="15" /></>} />;
+const Camera = ({ size }) => <Icon size={size} path={<><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></>} />;
+const PenLine = ({ size }) => <Icon size={size} path={<><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></>} />;
+const UserPlus = ({ size }) => <Icon size={size} path={<><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="8.5" cy="7" r="4" /><line x1="20" y1="8" x2="20" y2="14" /><line x1="17" y1="11" x2="23" y2="11" /></>} />;
+const BarChart = ({ size }) => <Icon size={size} path={<><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></>} />;
+const Tag = ({ size }) => <Icon size={size} path={<><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></>} />;
+const AlertTriangle = ({ size }) => <Icon size={size} path={<><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>} />;
+const MapPin = ({ size }) => <Icon size={size} path={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>} />;
+const TrendingUp = ({ size }) => <Icon size={size} path={<><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></>} />;
+const DollarSign = ({ size }) => <Icon size={size} path={<><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>} />;
+const Clock = ({ size }) => <Icon size={size} path={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />;
+const Calendar = ({ size }) => <Icon size={size} path={<><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>} />;
+
+/* ============================================================
+   UTILIDADES
+   ============================================================ */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const fmt = (n) =>
+  new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(n || 0);
+const today = () => new Date().toISOString().slice(0, 10);
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("es-CL", { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const normalizeAddress = (addr) => addr ? addr.toLowerCase().trim().replace(/\s+/g, ' ') : '';
+const extractComuna = (addr) => {
+  if (!addr) return '';
+  const parts = addr.split(',');
+  return parts[parts.length - 1]?.trim() || '';
+};
+
+const EMPTY = { clients: [], quotes: [], homes: [] };
+const EMPTY_JOBS = { jobs: [], technicians: ["Tú"] };
+
+const STATUS_FLOW = ["asignado", "en_camino", "en_proceso", "completado"];
+const STATUS_LABELS = { asignado: "Asignado", en_camino: "En camino", en_proceso: "En proceso", completado: "Completado" };
+const DEFAULT_CHECKLIST = [
+  "Cubrecalzado colocado al ingresar",
+  "Área de trabajo protegida",
+  "Diagnóstico explicado al cliente",
+  "Presupuesto aprobado antes de intervenir",
+  "Espacio dejado limpio y ordenado",
+  "Garantía de 60 días explicada al cliente",
+].map((text) => ({ id: uid(), text, done: false }));
+
+const ETIQUETAS_PREDEFINIDAS = ["exigente", "paga_tarde", "recomienda", "mascota", "adulto_mayor", "corporativo", "ventilacion_deficiente", "llave_paso_dificil"];
+const TIPOS_ARTEFACTO = ["calefont", "cocina", "estufa", "caldera", "calefactor", "horno", "secadora"];
+const ESTADOS_ARTEFACTO = ["operativo", "revisar", "reemplazar", "retirado"];
+const METODOS_PAGO = ["efectivo", "transferencia", "pendiente"];
+const FUENTES_CLIENTE = ["facebook", "whatsapp_grupo", "referido", "administrador", "otro"];
+
+function compressImage(file, maxW = 900, quality = 0.6) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ============================================================
+   COMPONENTE PRINCIPAL
+   ============================================================ */
+function BrestaCRM() {
+  const [data, setData] = useState(EMPTY);
+  const [loaded, setLoaded] = useState(false);
+  const [jobsData, setJobsData] = useState(EMPTY_JOBS);
+  const [currentTech, setCurrentTech] = useState("Tú");
+  const [jobPrefill, setJobPrefill] = useState(null);
+  const [tab, setTab] = useState("clientes");
+  const [toast, setToast] = useState("");
+  const [selectedHomeId, setSelectedHomeId] = useState(null);
+
+  // Cargar datos desde Supabase
+  const loadData = async () => {
+    try {
+      const clients = await db.getAll('clients');
+      const quotes = await db.getAll('quotes');
+      const homes = await db.getAll('homes');
+      const jobs = await db.getAll('jobs');
+      
+      setData({ clients, quotes, homes });
+      setJobsData(prev => ({ ...prev, jobs }));
+    } catch (e) {
+      console.error('Error cargando datos:', e);
+      showToast("Error al cargar datos");
+    }
+  };
+
+  useEffect(() => {
+    loadData().then(() => setLoaded(true));
+  }, []);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2200);
+  };
+
+  // CLIENTES
+  const addClient = async (c) => {
+    const newClient = await db.insert('clients', {
+      name: c.name,
+      phone: c.phone,
+      email: c.email || null,
+      address: c.address,
+      artefactos: c.artefactos || null,
+      fuente: c.fuente || null,
+      notas_internas: c.notasInternas || null,
+      etiquetas: c.etiquetas || []
+    });
+    
+    if (!newClient) {
+      showToast("Error al guardar cliente");
+      return;
+    }
+    
+    // Crear o actualizar hogar
+    const normalizedAddr = normalizeAddress(c.address);
+    const { data: existingHomes } = await supabase.from('homes').select('*').ilike('direccion', '%' + c.address + '%');
+    
+    if (!existingHomes || existingHomes.length === 0) {
+      await db.insert('homes', {
+        direccion: c.address,
+        comuna: extractComuna(c.address),
+        clientes_historicos: [newClient.id],
+        artefactos: [],
+        trabajos_realizados: [],
+        riesgos_detectados: [],
+        notas_hogar: ""
+      });
+    } else {
+      const home = existingHomes[0];
+      await db.update('homes', home.id, {
+        clientes_historicos: [...(home.clientes_historicos || []), newClient.id]
+      });
+    }
+    
+    await loadData();
+    showToast("Cliente guardado");
+  };
+  
+  const updateClient = async (id, patch) => {
+    await db.update('clients', id, patch);
+    await loadData();
+  };
+  
+  const deleteClient = async (id) => {
+    await db.delete('clients', id);
+    await loadData();
+  };
+
+  // COTIZACIONES
+  const addQuote = async (q) => {
+    await db.insert('quotes', {
+      client_id: q.clientId,
+      items: q.items,
+      notes: q.notes || null,
+      total: q.total,
+      estado: 'pendiente',
+      job_created: false
+    });
+    await loadData();
+  };
+  
+  const setQuoteEstado = async (id, estado) => {
+    await db.update('quotes', id, { estado });
+    await loadData();
+  };
+  
+  const deleteQuote = async (id) => {
+    await db.delete('quotes', id);
+    await loadData();
+  };
+  
+  const markQuoteJobCreated = async (id) => {
+    await db.update('quotes', id, { job_created: true });
+    await loadData();
+  };
+
+  // HOGARES
+  const updateHome = async (id, patch) => {
+    await db.update('homes', id, patch);
+    await loadData();
+  };
+  
+  const addArtefactoToHome = async (homeId, artefacto) => {
+    const home = data.homes.find(h => h.id === homeId);
+    if (!home) return;
+    const nuevosArtefactos = [...(home.artefactos || []), { ...artefacto, id: uid() }];
+    await db.update('homes', homeId, { artefactos: nuevosArtefactos });
+    await loadData();
+  };
+  
+  const updateArtefacto = async (homeId, artefactoId, patch) => {
+    const home = data.homes.find(h => h.id === homeId);
+    if (!home) return;
+    const nuevosArtefactos = (home.artefactos || []).map(a => a.id === artefactoId ? { ...a, ...patch } : a);
+    await db.update('homes', homeId, { artefactos: nuevosArtefactos });
+    await loadData();
+  };
+  
+  const addTrabajoToHome = async (homeId, trabajo) => {
+    const home = data.homes.find(h => h.id === homeId);
+    if (!home) return;
+    const nuevosTrabajos = [{ ...trabajo, id: uid() }, ...(home.trabajos_realizados || [])];
+    await db.update('homes', homeId, { trabajos_realizados: nuevosTrabajos });
+    await loadData();
+  };
+  
+  const addRiesgoToHome = async (homeId, riesgo) => {
+    const home = data.homes.find(h => h.id === homeId);
+    if (!home) return;
+    const nuevosRiesgos = [{ ...riesgo, id: uid() }, ...(home.riesgos_detectados || [])];
+    await db.update('homes', homeId, { riesgos_detectados: nuevosRiesgos });
+    await loadData();
+  };
+
+  // TRABAJOS
+  const addJob = async (job) => {
+    await db.insert('jobs', {
+      client_snapshot: job.clientSnapshot,
+      description: job.description,
+      technician: job.technician || 'Tú',
+      scheduled_date: job.scheduledDate || null,
+      status: 'asignado',
+      checklist: DEFAULT_CHECKLIST.map(c => ({ ...c, id: uid() })),
+      photos: [],
+      signature: null,
+      quote_ref: job.quoteRef || null,
+      home_id: job.homeId || null,
+      repuestos_costo: 0,
+      traslado_costo: 0,
+      horas_reales: 0,
+      monto_pagado: 0,
+      metodo_pago: null,
+      precio_cobrado: 0
+    });
+    await loadData();
+  };
+  
+  const updateJob = async (id, patch) => {
+    await db.update('jobs', id, patch);
+    await loadData();
+  };
+  
+  const deleteJob = async (id) => {
+    await db.delete('jobs', id);
+    await loadData();
+  };
+  
+  const addTechnician = (name) => setJobsData(d => (d.technicians.includes(name) ? d : { ...d, technicians: [...d.technicians, name] }));
+
+  const startJobFromQuote = (quote, client) => {
+    const home = data.homes.find(h => normalizeAddress(h.direccion) === normalizeAddress(client.address));
+    setJobPrefill({
+      clientSnapshot: { name: client.name, phone: client.phone, address: client.address, artefactos: client.artefactos || "" },
+      description: quote.items.map((i) => i.desc).join(", "),
+      quoteRef: fmtDate(quote.created_at) + " · " + fmt(quote.total),
+      homeId: home?.id || null
+    });
+    markQuoteJobCreated(quote.id);
+    setTab("trabajos");
+  };
+
+  if (!loaded) {
+    return (
+      <div style={{ ...styles.root, alignItems: "center", justifyContent: "center" }}>
+        <style>{CSS}</style>
+        <div style={{ color: "#1F4B4A", fontFamily: "Sora, sans-serif" }}>Cargando tus datos…</div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={styles.root}>
+      <style>{CSS}</style>
+
+      <nav className="nav">
+        <div className="brand">
+          <div className="brandIcon">
+            <svg viewBox="0 0 160 160" width="26" height="26">
+              <rect width="160" height="160" rx="28" fill="#F7EDE2" />
+              <path d="M80,28 L128,70 L128,132 L32,132 L32,70 Z" fill="#1F4B4A" />
+            </svg>
+          </div>
+          <span className="brandText">bresta</span>
+        </div>
+        <div className="navLinks">
+          <NavBtn active={tab === "clientes"} onClick={() => setTab("clientes")} icon={<Users size={20} />} label="Clientes" />
+          <NavBtn active={tab === "nueva"} onClick={() => setTab("nueva")} icon={<Plus size={20} />} label="Cotizar" />
+          <NavBtn active={tab === "cotizaciones"} onClick={() => setTab("cotizaciones")} icon={<FileText size={20} />} label="Cotizaciones" />
+          <NavBtn active={tab === "trabajos"} onClick={() => setTab("trabajos")} icon={<ClipboardList size={20} />} label="Trabajos" />
+          <NavBtn active={tab === "dashboard"} onClick={() => setTab("dashboard")} icon={<BarChart size={20} />} label="Dashboard" />
+        </div>
+      </nav>
+
+      <main className="main">
+        {tab === "clientes" && <ClientesView clients={data.clients} onAdd={addClient} onUpdate={updateClient} onDelete={deleteClient} quotes={data.quotes} homes={data.homes} onSelectHome={(id) => { setSelectedHomeId(id); setTab("hogar"); }} />}
+        {tab === "hogar" && selectedHomeId && (
+          <HogarView 
+            home={data.homes.find(h => h.id === selectedHomeId)} 
+            clients={data.clients} 
+            jobs={jobsData.jobs}
+            onBack={() => { setSelectedHomeId(null); setTab("clientes"); }}
+            onUpdateHome={updateHome}
+            onAddArtefacto={addArtefactoToHome}
+            onUpdateArtefacto={updateArtefacto}
+            onAddTrabajo={addTrabajoToHome}
+            onAddRiesgo={addRiesgoToHome}
+          />
+        )}
+        {tab === "nueva" && (
+          <NuevaCotizacionView
+            clients={data.clients}
+            onAddClient={addClient}
+            onSave={(q) => {
+              addQuote(q);
+              showToast("Cotización guardada");
+              setTab("cotizaciones");
+            }}
+          />
+        )}
+        {tab === "cotizaciones" && (
+          <CotizacionesView quotes={data.quotes} clients={data.clients} onEstado={setQuoteEstado} onDelete={deleteQuote} showToast={showToast} onCreateJob={startJobFromQuote} />
+        )}
+        {tab === "trabajos" && (
+          <TrabajosView
+            jobsData={jobsData}
+            clients={data.clients}
+            homes={data.homes}
+            currentTech={currentTech}
+            setCurrentTech={setCurrentTech}
+            onAddJob={addJob}
+            onUpdateJob={updateJob}
+            onDeleteJob={deleteJob}
+            onAddTechnician={addTechnician}
+            prefill={jobPrefill}
+            clearPrefill={() => setJobPrefill(null)}
+            showToast={showToast}
+            onUpdateHome={updateHome}
+            onAddTrabajoToHome={addTrabajoToHome}
+            onAddRiesgoToHome={addRiesgoToHome}
+          />
+        )}
+        {tab === "dashboard" && (
+          <DashboardView jobs={jobsData.jobs} quotes={data.quotes} clients={data.clients} />
+        )}
+      </main>
+
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+
+function NavBtn({ active, onClick, icon, label }) {
+  return (
+    <button className={"navBtn" + (active ? " navBtnActive" : "")} onClick={onClick}>
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/* ============================================================
+   VISTA CLIENTES
+   ============================================================ */
+function ClientesView({ clients, onAdd, onUpdate, onDelete, quotes, homes, onSelectHome }) {
+  const [q, setQ] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [selected, setSelected] = useState(null);
+
+  const filtered = clients.filter((c) => (c.name + c.phone + c.address).toLowerCase().includes(q.toLowerCase()));
+
+  if (selected) {
+    const c = clients.find((x) => x.id === selected);
+    if (!c) { setSelected(null); return null; }
+    const history = quotes.filter((x) => x.client_id === c.id);
+    const home = homes.find(h => normalizeAddress(h.direccion) === normalizeAddress(c.address));
+    return (
+      <div className="view">
+        <button className="backBtn" onClick={() => setSelected(null)}>← Volver a clientes</button>
+        <div className="card">
+          <h2 className="cardTitle">{c.name}</h2>
+          <p className="muted">{c.phone}{c.email ? " · " + c.email : ""}</p>
+          <p className="muted" style={{cursor: 'pointer', color: '#C1592E', textDecoration: 'underline'}} onClick={() => home && onSelectHome(home.id)}>
+            <MapPin size={14} /> {c.address} {home && "(ver ficha del hogar →)"}
+          </p>
+          {c.artefactos && <p className="muted">Artefactos: {c.artefactos}</p>}
+          {c.fuente && <span className="badge badge-pendiente" style={{fontSize: 11}}>Fuente: {c.fuente}</span>}
+        </div>
+
+        <div className="card" style={{background: '#FFF8F0', borderColor: '#F0DCC9'}}>
+          <span className="fieldLabel"><Tag size={14} /> Notas internas (solo Bresta)</span>
+          <textarea 
+            value={c.notas_internas || ""} 
+            onChange={(e) => onUpdate(c.id, {notas_internas: e.target.value})}
+            placeholder="Ej: Paga tarde, exigente con limpieza, perro agresivo, llaves de paso en cocina..."
+            className="textareaNotas"
+          />
+          <div style={{marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+            {ETIQUETAS_PREDEFINIDAS.map(tag => (
+              <button 
+                key={tag}
+                className={(c.etiquetas || []).includes(tag) ? "tagActive" : "tag"}
+                onClick={() => {
+                  const current = c.etiquetas || [];
+                  const updated = current.includes(tag) 
+                    ? current.filter(t => t !== tag) 
+                    : [...current, tag];
+                  onUpdate(c.id, {etiquetas: updated});
+                }}
+              >
+                {tag.replace(/_/g, ' ')}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <h3 className="sectionLabel">Historial de cotizaciones</h3>
+        {history.length === 0 && <EmptyState text="Aún no hay cotizaciones para este cliente." />}
+        {history.map((h) => (
+          <div key={h.id} className="rowCard">
+            <div>
+              <div className="rowTitle">{fmtDate(h.created_at)}</div>
+              <div className="muted">{h.items?.length || 0} ítem(s)</div>
+            </div>
+            <div className="rowRight">
+              <span className={"badge badge-" + h.estado}>{h.estado}</span>
+              <strong>{fmt(h.total)}</strong>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="view">
+      <div className="viewHeader">
+        <h1 className="viewTitle">Clientes</h1>
+        <button className="fab" onClick={() => { setEditing(null); setShowForm(true); }}>
+          <Plus size={18} /> Nuevo
+        </button>
+      </div>
+
+      <div className="searchBar">
+        <Search size={16} />
+        <input placeholder="Buscar por nombre, teléfono o dirección" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      {showForm && (
+        <ClientForm
+          initial={editing}
+          onCancel={() => setShowForm(false)}
+          onSave={(c) => {
+            if (editing) onUpdate(editing.id, c);
+            else onAdd(c);
+            setShowForm(false);
+          }}
+        />
+      )}
+
+      {filtered.length === 0 && !showForm && (
+        <EmptyState text={clients.length === 0 ? "Aún no tienes clientes registrados. Agrega el primero para empezar a cotizar." : "No hay clientes que coincidan con tu búsqueda."} />
+      )}
+
+      {filtered.map((c) => (
+        <div key={c.id} className="rowCard clickable" onClick={() => setSelected(c.id)}>
+          <div>
+            <div className="rowTitle">{c.name}</div>
+            <div className="muted">{c.phone}</div>
+            <div className="muted small">{c.address}</div>
+            {(c.etiquetas || []).length > 0 && (
+              <div style={{display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap'}}>
+                {c.etiquetas.slice(0, 3).map(tag => (
+                  <span key={tag} className="tagMini">{tag.replace(/_/g, ' ')}</span>
+                ))}
+                {c.etiquetas.length > 3 && <span className="tagMini">+{c.etiquetas.length - 3}</span>}
+              </div>
+            )}
+          </div>
+          <div className="rowActions" onClick={(e) => e.stopPropagation()}>
+            <button className="iconBtn" onClick={() => { setEditing(c); setShowForm(true); }}>Editar</button>
+            <button className="iconBtn danger" onClick={() => confirm("¿Eliminar a " + c.name + "? Se borrará también su historial.") && onDelete(c.id)}>
+              <Trash2 size={15} />
+            </button>
+            <ChevronRight size={16} color="#B7C4C3" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ClientForm({ initial, onSave, onCancel }) {
+  const [f, setF] = useState(initial || { name: "", phone: "", email: "", address: "", artefactos: "", fuente: "", notasInternas: "", etiquetas: [] });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="card formCard">
+      <label className="field">
+        <span>Nombre completo *</span>
+        <input value={f.name} onChange={set("name")} placeholder="Ej: María Pérez" />
+      </label>
+      <label className="field">
+        <span>Teléfono *</span>
+        <input value={f.phone} onChange={set("phone")} placeholder="+56 9 1234 5678" />
+      </label>
+      <label className="field">
+        <span>Correo (opcional, para enviar cotizaciones)</span>
+        <input value={f.email} onChange={set("email")} placeholder="maria@correo.cl" />
+      </label>
+      <label className="field">
+        <span>Dirección *</span>
+        <input value={f.address} onChange={set("address")} placeholder="Calle 123, comuna" />
+      </label>
+      <label className="field">
+        <span>Artefactos a gas (opcional)</span>
+        <input value={f.artefactos} onChange={set("artefactos")} placeholder="Calefont, cocina, estufa…" />
+      </label>
+      <label className="field">
+        <span>¿Cómo te contactó?</span>
+        <select className="select" value={f.fuente || ""} onChange={set("fuente")} style={{marginBottom: 0}}>
+          <option value="">Selecciona...</option>
+          {FUENTES_CLIENTE.map(fuente => (
+            <option key={fuente} value={fuente}>{fuente.replace(/_/g, ' ')}</option>
+          ))}
+        </select>
+      </label>
+      <div className="formActions">
+        <button className="btnGhost" onClick={onCancel}>Cancelar</button>
+        <button className="btnPrimary" disabled={!f.name || !f.phone || !f.address} onClick={() => onSave(f)}>Guardar cliente</button>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ text }) {
+  return (
+    <div className="empty">
+      <Home size={28} color="#C1592E" />
+      <p>{text}</p>
+    </div>
+  );
+}
+
+/* ============================================================
+   VISTA HOGAR
+   ============================================================ */
+function HogarView({ home, clients, jobs, onBack, onUpdateHome, onAddArtefacto, onUpdateArtefacto, onAddTrabajo, onAddRiesgo }) {
+  const [showArtefactoForm, setShowArtefactoForm] = useState(false);
+  const [showRiesgoForm, setShowRiesgoForm] = useState(false);
+  const [artefactoForm, setArtefactoForm] = useState({ tipo: "calefont", marca: "", modelo: "", serie: "", ubicacion: "", estado: "operativo", notas: "" });
+  const [riesgoForm, setRiesgoForm] = useState({ tipo: "", descripcion: "", prioridad: "media", estado: "pendiente" });
+
+  if (!home) return <div className="view"><button className="backBtn" onClick={onBack}>← Volver</button><EmptyState text="Hogar no encontrado" /></div>;
+
+  const clientesActuales = clients.filter(c => (home.clientes_historicos || []).includes(c.id));
+  const trabajosDelHogar = jobs.filter(j => normalizeAddress(j.client_snapshot?.address || '') === normalizeAddress(home.direccion));
+
+  return (
+    <div className="view">
+      <button className="backBtn" onClick={onBack}>← Volver a clientes</button>
+      
+      <div className="card" style={{background: '#1F4B4A', color: '#F7EDE2'}}>
+        <h2 className="cardTitle" style={{color: '#F7EDE2', marginBottom: 4}}><Home size={20} /> {home.direccion}</h2>
+        <p className="muted" style={{color: '#A9C0BE'}}>{home.comuna} · Ficha creada: {fmtDate(home.created_at)}</p>
+      </div>
+
+      <div className="card" style={{background: '#FFF8F0'}}>
+        <span className="fieldLabel">📝 Notas del hogar (para todos los técnicos)</span>
+        <textarea 
+          value={home.notas_hogar || ""} 
+          onChange={(e) => onUpdateHome(home.id, {notas_hogar: e.target.value})}
+          placeholder="Ej: Perro en patio trasero, baño tiene ventilación deficiente, llave de paso principal en cocina..."
+          className="textareaNotas"
+        />
+      </div>
+
+      <div className="card">
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
+          <span className="fieldLabel">🔧 Artefactos ({(home.artefactos || []).length})</span>
+          <button className="fab" style={{padding: '6px 12px', fontSize: 12}} onClick={() => setShowArtefactoForm(!showArtefactoForm)}>
+            <Plus size={14} /> {showArtefactoForm ? 'Cancelar' : 'Agregar'}
+          </button>
+        </div>
+        
+        {showArtefactoForm && (
+          <div className="formCard" style={{marginBottom: 16, padding: 14, background: '#F7EDE2', borderRadius: 10}}>
+            <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10}}>
+              <label className="field">
+                <span>Tipo</span>
+                <select className="select" value={artefactoForm.tipo} onChange={(e) => setArtefactoForm({...artefactoForm, tipo: e.target.value})}>
+                  {TIPOS_ARTEFACTO.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>Marca</span>
+                <input value={artefactoForm.marca} onChange={(e) => setArtefactoForm({...artefactoForm, marca: e.target.value})} placeholder="Rheem" />
+              </label>
+              <label className="field">
+                <span>Modelo</span>
+                <input value={artefactoForm.modelo} onChange={(e) => setArtefactoForm({...artefactoForm, modelo: e.target.value})} placeholder="RTG-20" />
+              </label>
+              <label className="field">
+                <span>Ubicación</span>
+                <input value={artefactoForm.ubicacion} onChange={(e) => setArtefactoForm({...artefactoForm, ubicacion: e.target.value})} placeholder="Baño principal" />
+              </label>
+            </div>
+            <label className="field">
+              <span>Estado</span>
+              <select className="select" value={artefactoForm.estado} onChange={(e) => setArtefactoForm({...artefactoForm, estado: e.target.value})}>
+                {ESTADOS_ARTEFACTO.map(e => <option key={e} value={e}>{e}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Notas</span>
+              <input value={artefactoForm.notas} onChange={(e) => setArtefactoForm({...artefactoForm, notas: e.target.value})} placeholder="Llave de paso con fuga leve" />
+            </label>
+            <button className="btnPrimary" onClick={() => {
+              onAddArtefacto(home.id, artefactoForm);
+              setArtefactoForm({ tipo: "calefont", marca: "", modelo: "", serie: "", ubicacion: "", estado: "operativo", notas: "" });
+              setShowArtefactoForm(false);
+            }}>Guardar artefacto</button>
+          </div>
+        )}
+
+        {(home.artefactos || []).length === 0 && <p className="muted small">Aún no hay artefactos registrados.</p>}
+        {(home.artefactos || []).map((a) => (
+          <div key={a.id} className="rowCard" style={{marginBottom: 8, padding: 10}}>
+            <div>
+              <div className="rowTitle" style={{fontSize: 13}}>{a.tipo} {a.marca} {a.modelo}</div>
+              <div className="muted small">{a.ubicacion} · Serie: {a.serie || 'N/A'}</div>
+              <div className="muted small">{a.notas}</div>
+            </div>
+            <span className={"badge badge-" + (a.estado === 'operativo' ? 'aprobada' : a.estado === 'revisar' ? 'pendiente' : 'pendiente')}>{a.estado}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <span className="fieldLabel">🔨 Trabajos realizados ({trabajosDelHogar.length})</span>
+        {trabajosDelHogar.length === 0 && <p className="muted small">Aún no hay trabajos registrados para este hogar.</p>}
+        {trabajosDelHogar.map((t) => (
+          <div key={t.id} className="rowCard" style={{marginBottom: 8, padding: 10}}>
+            <div>
+              <div className="rowTitle" style={{fontSize: 13}}>{fmtDate(t.created_at)} · {t.description}</div>
+              <div className="muted small">Técnico: {t.technician} · Estado: {STATUS_LABELS[t.status]}</div>
+              {t.repuestos_costo > 0 && <div className="muted small">Costo repuestos: {fmt(t.repuestos_costo)}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
+          <span className="fieldLabel"><AlertTriangle size={14} /> Riesgos detectados ({(home.riesgos_detectados || []).length})</span>
+          <button className="fab" style={{padding: '6px 12px', fontSize: 12}} onClick={() => setShowRiesgoForm(!showRiesgoForm)}>
+            <Plus size={14} /> {showRiesgoForm ? 'Cancelar' : 'Agregar'}
+          </button>
+        </div>
+
+        {showRiesgoForm && (
+          <div className="formCard" style={{marginBottom: 16, padding: 14, background: '#FBEAE5', borderRadius: 10}}>
+            <label className="field">
+              <span>Tipo de riesgo</span>
+              <input value={riesgoForm.tipo} onChange={(e) => setRiesgoForm({...riesgoForm, tipo: e.target.value})} placeholder="fuga_leve, conexion_suelta, etc" />
+            </label>
+            <label className="field">
+              <span>Descripción</span>
+              <input value={riesgoForm.descripcion} onChange={(e) => setRiesgoForm({...riesgoForm, descripcion: e.target.value})} placeholder="Describe el riesgo encontrado" />
+            </label>
+            <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10}}>
+              <label className="field">
+                <span>Prioridad</span>
+                <select className="select" value={riesgoForm.prioridad} onChange={(e) => setRiesgoForm({...riesgoForm, prioridad: e.target.value})}>
+                  <option value="baja">Baja</option>
+                  <option value="media">Media</option>
+                  <option value="alta">Alta</option>
+                  <option value="critica">Crítica</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Estado</span>
+                <select className="select" value={riesgoForm.estado} onChange={(e) => setRiesgoForm({...riesgoForm, estado: e.target.value})}>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="monitorear">Monitorear</option>
+                  <option value="corregido">Corregido</option>
+                </select>
+              </label>
+            </div>
+            <button className="btnPrimary" style={{background: '#B5432A'}} onClick={() => {
+              onAddRiesgo(home.id, {...riesgoForm, detectadoEn: today()});
+              setRiesgoForm({ tipo: "", descripcion: "", prioridad: "media", estado: "pendiente" });
+              setShowRiesgoForm(false);
+            }}>Registrar riesgo</button>
+          </div>
+        )}
+
+        {(home.riesgos_detectados || []).length === 0 && <p className="muted small">No hay riesgos detectados. ¡Buena señal!</p>}
+        {(home.riesgos_detectados || []).map((r) => (
+          <div key={r.id} className="rowCard" style={{marginBottom: 8, padding: 10, borderLeft: r.prioridad === 'critica' ? '3px solid #B5432A' : r.prioridad === 'alta' ? '3px solid #C1592E' : '3px solid #F5A623'}}>
+            <div>
+              <div className="rowTitle" style={{fontSize: 13}}>{r.tipo} · {r.descripcion}</div>
+              <div className="muted small">Detectado: {fmtDate(r.detectadoEn)} · Estado: {r.estado}</div>
+            </div>
+            <span className="badge badge-pendiente">{r.prioridad}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <span className="fieldLabel">👥 Clientes históricos</span>
+        {clientesActuales.map((c) => (
+          <div key={c.id} className="rowCard" style={{marginBottom: 8, padding: 10}}>
+            <div>
+              <div className="rowTitle" style={{fontSize: 13}}>{c.name}</div>
+              <div className="muted small">{c.phone} · Desde: {fmtDate(c.created_at)}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   NUEVA COTIZACIÓN
+   ============================================================ */
+function NuevaCotizacionView({ clients, onAddClient, onSave }) {
+  const [clientId, setClientId] = useState("");
+  const [quickForm, setQuickForm] = useState(false);
+  const [items, setItems] = useState([{ id: uid(), desc: "", qty: 1, price: 0 }]);
+  const [notes, setNotes] = useState("");
+
+  const total = items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
+
+  const setItem = (id, patch) => setItems((its) => its.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+  const addItem = () => setItems((its) => [...its, { id: uid(), desc: "", qty: 1, price: 0 }]);
+  const removeItem = (id) => setItems((its) => (its.length > 1 ? its.filter((i) => i.id !== id) : its));
+
+  const canSave = clientId && items.some((i) => i.desc && i.price > 0);
+
+  return (
+    <div className="view">
+      <h1 className="viewTitle">Nueva cotización</h1>
+
+      <div className="card">
+        <span className="fieldLabel">Cliente</span>
+        {!quickForm ? (
+          <>
+            <select className="select" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+              <option value="">Selecciona un cliente…</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
+              ))}
+            </select>
+            <button className="linkBtn" onClick={() => setQuickForm(true)}>+ Registrar cliente nuevo</button>
+          </>
+        ) : (
+          <ClientForm
+            onCancel={() => setQuickForm(false)}
+            onSave={(c) => {
+              onAddClient(c);
+              setQuickForm(false);
+            }}
+          />
+        )}
+      </div>
+
+      <div className="card">
+        <span className="fieldLabel">Ítems</span>
+        {items.map((it) => (
+          <div key={it.id} className="itemRow">
+            <input className="itemDesc" placeholder="Descripción (ej: cambio de termocupla)" value={it.desc} onChange={(e) => setItem(it.id, { desc: e.target.value })} />
+            <input className="itemQty" type="number" min="1" value={it.qty} onChange={(e) => setItem(it.id, { qty: e.target.value })} />
+            <input className="itemPrice" type="number" min="0" placeholder="Precio" value={it.price || ""} onChange={(e) => setItem(it.id, { price: e.target.value })} />
+            <button className="iconBtn danger" onClick={() => removeItem(it.id)}><X size={15} /></button>
+          </div>
+        ))}
+        <button className="linkBtn" onClick={addItem}>+ Agregar ítem</button>
+
+        <label className="field" style={{ marginTop: 10 }}>
+          <span>Notas adicionales (opcional)</span>
+          <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej: se requiere revisión adicional de la llave de paso" />
+        </label>
+
+        <div className="totalRow">
+          <span>Total</span>
+          <strong>{fmt(total)}</strong>
+        </div>
+      </div>
+
+      <button className="btnPrimary wide" disabled={!canSave} onClick={() => onSave({ clientId, items, notes, total })}>
+        Guardar cotización
+      </button>
+    </div>
+  );
+}
+
+/* ============================================================
+   COTIZACIONES
+   ============================================================ */
+function CotizacionesView({ quotes, clients, onEstado, onDelete, showToast, onCreateJob }) {
+  const [open, setOpen] = useState(null);
+  const getClient = (id) => clients.find((c) => c.id === id);
+
+  const buildText = (q, c) => {
+    const items = q.items || [];
+    const lines = items.map((i) => `• ${i.desc} — ${i.qty} x ${fmt(i.price)} = ${fmt(i.qty * i.price)}`);
+    return `Cotización Bresta — ${fmtDate(q.created_at)}\nCliente: ${c ? c.name : "—"}\n\n${lines.join("\n")}\n\nTotal: ${fmt(q.total)}${q.notes ? "\n\nNotas: " + q.notes : ""}\n\nGarantía: 60 días desde la fecha del servicio (compromiso directo Bresta).`;
+  };
+
+  const copyText = async (q, c) => {
+    try {
+      await navigator.clipboard.writeText(buildText(q, c));
+      showToast("Copiado — pégalo en WhatsApp");
+    } catch {
+      showToast("No se pudo copiar");
+    }
+  };
+
+  const mailTo = (q, c) => {
+    if (!c || !c.email) {
+      showToast("Este cliente no tiene correo guardado");
+      return;
+    }
+    const subject = encodeURIComponent("Cotización Bresta — " + fmtDate(q.created_at));
+    const body = encodeURIComponent(buildText(q, c));
+    window.open(`mailto:${c.email}?subject=${subject}&body=${body}`, "_blank");
+  };
+
+  if (quotes.length === 0) return <div className="view"><h1 className="viewTitle">Cotizaciones</h1><EmptyState text="Aún no has creado ninguna cotización." /></div>;
+
+  return (
+    <div className="view">
+      <h1 className="viewTitle">Cotizaciones</h1>
+      {quotes.map((q) => {
+        const c = getClient(q.client_id);
+        const isOpen = open === q.id;
+        return (
+          <div key={q.id} className="card">
+            <div className="rowCard clickable noBorder" onClick={() => setOpen(isOpen ? null : q.id)}>
+              <div>
+                <div className="rowTitle">{c ? c.name : "Cliente eliminado"}</div>
+                <div className="muted small">{fmtDate(q.created_at)}</div>
+              </div>
+              <div className="rowRight">
+                <span className={"badge badge-" + q.estado}>{q.estado}</span>
+                <strong>{fmt(q.total)}</strong>
+              </div>
+            </div>
+            {isOpen && (
+              <div className="quoteDetail">
+                {(q.items || []).map((i) => (
+                  <div key={i.id || uid()} className="quoteItem">
+                    <span>{i.desc} <span className="muted">× {i.qty}</span></span>
+                    <span>{fmt(i.qty * i.price)}</span>
+                  </div>
+                ))}
+                {q.notes && <p className="muted" style={{ marginTop: 8 }}>Notas: {q.notes}</p>}
+                <div className="quoteActions">
+                  <button className="iconBtn" onClick={() => copyText(q, c)}><Copy size={14} /> WhatsApp</button>
+                  <button className="iconBtn" onClick={() => mailTo(q, c)}><Mail size={14} /> Correo</button>
+                  {q.estado !== "aprobada" && (
+                    <button className="iconBtn approve" onClick={() => onEstado(q.id, "aprobada")}><Check size={14} /> Aprobar</button>
+                  )}
+                  {q.estado === "aprobada" && !q.job_created && c && (
+                    <button className="iconBtn approve" onClick={() => onCreateJob(q, c)}><ClipboardList size={14} /> Crear trabajo</button>
+                  )}
+                  {q.job_created && <span className="muted small">Trabajo ya creado ✓</span>}
+                  <button className="iconBtn danger" onClick={() => confirm("¿Eliminar esta cotización?") && onDelete(q.id)}><Trash2 size={14} /></button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ============================================================
+   TRABAJOS
+   ============================================================ */
+function TrabajosView({ jobsData, clients, homes, currentTech, setCurrentTech, onAddJob, onUpdateJob, onDeleteJob, onAddTechnician, prefill, clearPrefill, showToast, onUpdateHome, onAddTrabajoToHome, onAddRiesgoToHome }) {
+  const [showForm, setShowForm] = useState(!!prefill);
+  const [openId, setOpenId] = useState(null);
+  const [addingTech, setAddingTech] = useState(false);
+  const [newTechName, setNewTechName] = useState("");
+
+  useEffect(() => {
+    if (prefill) setShowForm(true);
+  }, [prefill]);
+
+  const job = jobsData.jobs.find((j) => j.id === openId);
+
+  return (
+    <div className="view">
+      <div className="viewHeader">
+        <h1 className="viewTitle">Trabajos</h1>
+        <button className="fab" onClick={() => setShowForm(true)}><Plus size={18} /> Nuevo</button>
+      </div>
+
+      <div className="techBar">
+        <span className="muted small">Actuando como</span>
+        {!addingTech ? (
+          <>
+            <select className="select techSelect" value={currentTech} onChange={(e) => setCurrentTech(e.target.value)}>
+              {jobsData.technicians.map((t) => (<option key={t} value={t}>{t}</option>))}
+            </select>
+            <button className="iconBtn" onClick={() => setAddingTech(true)}><UserPlus size={14} /> Agregar</button>
+          </>
+        ) : (
+          <div className="quickAddTech">
+            <input placeholder="Nombre del colaborador" value={newTechName} onChange={(e) => setNewTechName(e.target.value)} />
+            <button className="btnPrimary" onClick={() => { if (newTechName.trim()) { onAddTechnician(newTechName.trim()); setCurrentTech(newTechName.trim()); } setNewTechName(""); setAddingTech(false); }}>Agregar</button>
+            <button className="btnGhost" onClick={() => setAddingTech(false)}>Cancelar</button>
+          </div>
+        )}
+      </div>
+      <p className="muted small noteBar">Esto es una identificación práctica, no un inicio de sesión seguro.</p>
+
+      {showForm && (
+        <JobForm
+          clients={clients}
+          technicians={jobsData.technicians}
+          prefill={prefill}
+          onCancel={() => { setShowForm(false); clearPrefill(); }}
+          onSave={(j) => { onAddJob(j); setShowForm(false); clearPrefill(); showToast("Trabajo asignado"); }}
+        />
+      )}
+
+      {job ? (
+        <JobDetail 
+          job={job} 
+          onBack={() => setOpenId(null)} 
+          onUpdate={(patch) => onUpdateJob(job.id, patch)} 
+          onDelete={() => { onDeleteJob(job.id); setOpenId(null); }} 
+          showToast={showToast}
+          home={homes.find(h => normalizeAddress(h.direccion) === normalizeAddress(job.client_snapshot?.address || ''))}
+          onUpdateHome={onUpdateHome}
+          onAddTrabajoToHome={onAddTrabajoToHome}
+          onAddRiesgoToHome={onAddRiesgoToHome}
+        />
+      ) : (
+        <>
+          {jobsData.jobs.length === 0 && !showForm && <EmptyState text="Aún no hay trabajos asignados. Créalos desde una cotización aprobada o directamente aquí." />}
+          {jobsData.jobs.map((j) => (
+            <div key={j.id} className="rowCard clickable" onClick={() => setOpenId(j.id)}>
+              <div>
+                <div className="rowTitle">{j.client_snapshot?.name || 'Sin nombre'}</div>
+                <div className="muted small">{j.technician} · {fmtDate(j.created_at)}</div>
+              </div>
+              <div className="rowRight">
+                <span className={"badge statusBadge status-" + j.status}>{STATUS_LABELS[j.status]}</span>
+                <ChevronRight size={16} color="#B7C4C3" />
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function JobForm({ clients, technicians, prefill, onSave, onCancel }) {
+  const [clientId, setClientId] = useState("");
+  const [description, setDescription] = useState(prefill ? prefill.description : "");
+  const [technician, setTechnician] = useState(technicians[0] || "");
+  const [scheduledDate, setScheduledDate] = useState("");
+
+  const canSave = prefill ? true : clientId && description;
+
+  const build = () => {
+    if (prefill) {
+      return { clientSnapshot: prefill.clientSnapshot, description, technician, scheduledDate, quoteRef: prefill.quoteRef, homeId: prefill.homeId };
+    }
+    const c = clients.find((x) => x.id === clientId);
+    return { clientSnapshot: { name: c.name, phone: c.phone, address: c.address, artefactos: c.artefactos || "" }, description, technician, scheduledDate, quoteRef: null, homeId: null };
+  };
+
+  return (
+    <div className="card formCard">
+      {prefill && (
+        <div className="prefillBox">
+          <strong>{prefill.clientSnapshot.name}</strong>
+          <span className="muted small">{prefill.clientSnapshot.address}</span>
+          <span className="muted small">Cotización: {prefill.quoteRef}</span>
+        </div>
+      )}
+      {!prefill && (
+        <label className="field">
+          <span>Cliente</span>
+          <select className="select" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+            <option value="">Selecciona un cliente…</option>
+            {clients.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+          </select>
+        </label>
+      )}
+      <label className="field">
+        <span>Qué hay que hacer</span>
+        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ej: cambio de termocupla en calefont" />
+      </label>
+      <label className="field">
+        <span>Asignar a</span>
+        <select className="select" value={technician} onChange={(e) => setTechnician(e.target.value)}>
+          {technicians.map((t) => (<option key={t} value={t}>{t}</option>))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Fecha programada (opcional)</span>
+        <input type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} />
+      </label>
+      <div className="formActions">
+        <button className="btnGhost" onClick={onCancel}>Cancelar</button>
+        <button className="btnPrimary" disabled={!canSave} onClick={() => onSave(build())}>Asignar trabajo</button>
+      </div>
+    </div>
+  );
+}
+
+function JobDetail({ job, onBack, onUpdate, onDelete, showToast, home, onUpdateHome, onAddTrabajoToHome, onAddRiesgoToHome }) {
+  const idx = STATUS_FLOW.indexOf(job.status);
+  const isCompleted = job.status === "completado";
+
+  const toggleCheck = (id) => onUpdate({ checklist: job.checklist.map((c) => (c.id === id ? { ...c, done: !c.done } : c)) });
+  const addChecklistItem = (text) => onUpdate({ checklist: [...job.checklist, { id: uid(), text, done: false }] });
+
+  const onPhoto = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImage(file);
+      onUpdate({ photos: [...job.photos, { id: uid(), dataUrl }] });
+    } catch {
+      showToast("No se pudo cargar la foto");
+    }
+    e.target.value = "";
+  };
+  const removePhoto = (id) => onUpdate({ photos: job.photos.filter((p) => p.id !== id) });
+
+  // Campos financieros
+  const [financiero, setFinanciero] = useState({
+    repuestosCosto: job.repuestos_costo || 0,
+    trasladoCosto: job.traslado_costo || 0,
+    horasReales: job.horas_reales || 0,
+    montoPagado: job.monto_pagado || 0,
+    metodoPago: job.metodo_pago || "",
+    precioCobrado: job.precio_cobrado || 0,
+  });
+
+  const TARIFA_HORA = 30000;
+  const margenBruto = (financiero.precioCobrado || 0) - (financiero.repuestosCosto || 0) - (financiero.trasladoCosto || 0) - ((financiero.horasReales || 0) * TARIFA_HORA);
+  const margenPorcentaje = financiero.precioCobrado > 0 ? Math.round((margenBruto / financiero.precioCobrado) * 100) : 0;
+  const reservaGarantia = Math.round(((financiero.horasReales || 0) * TARIFA_HORA + (financiero.trasladoCosto || 0)) * 0.10);
+  const margenNeto = margenBruto - reservaGarantia;
+
+  const guardarFinanciero = async () => {
+    await onUpdate({
+      repuestos_costo: Number(financiero.repuestosCosto),
+      traslado_costo: Number(financiero.trasladoCosto),
+      horas_reales: Number(financiero.horasReales),
+      monto_pagado: Number(financiero.montoPagado),
+      metodo_pago: financiero.metodoPago,
+      precio_cobrado: Number(financiero.precioCobrado),
+    });
+    showToast("Datos financieros guardados");
+    
+    if (isCompleted && home) {
+      await onAddTrabajoToHome(home.id, {
+        fecha: today(),
+        tipo: "reparacion",
+        descripcion: job.description,
+        tecnico: job.technician,
+        costoTotal: financiero.precioCobrado
+      });
+    }
+  };
+
+  return (
+    <div className="view">
+      <button className="backBtn" onClick={onBack}>← Volver a trabajos</button>
+
+      <div className="card">
+        <h2 className="cardTitle">{job.client_snapshot?.name || 'Sin nombre'}</h2>
+        <p className="muted">{job.client_snapshot?.phone} · {job.client_snapshot?.address}</p>
+        <p className="muted">{job.description}</p>
+        <p className="muted small">Asignado a: {job.technician}{job.scheduled_date ? " · " + job.scheduled_date : ""}</p>
+      </div>
+
+      <div className="stepper">
+        {STATUS_FLOW.map((s, i) => (
+          <button key={s} className={"stepBtn" + (i <= idx ? " stepDone" : "") + (i === idx ? " stepActive" : "")} onClick={() => onUpdate({ status: s })}>
+            {STATUS_LABELS[s]}
+          </button>
+        ))}
+      </div>
+
+      <div className="card">
+        <span className="fieldLabel">Checklist</span>
+        {job.checklist.map((c) => (
+          <label key={c.id} className="checkRow">
+                       <input type="checkbox" checked={c.done} onChange={() => toggleCheck(c.id)} />
+            <span className={c.done ? "checked" : ""}>{c.text}</span>
+          </label>
+        ))}
+        <AddInline placeholder="+ Agregar ítem al checklist" onAdd={addChecklistItem} />
+      </div>
+
+      <div className="card">
+        <span className="fieldLabel">Fotos</span>
+        <div className="photoGrid">
+          {job.photos.map((p) => (
+            <div key={p.id} className="photoThumb">
+              <img src={p.dataUrl} alt="" />
+              <button className="photoDelete" onClick={() => removePhoto(p.id)}><X size={12} /></button>
+            </div>
+          ))}
+          <label className="photoAdd">
+            <Camera size={20} />
+            <input type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={onPhoto} />
+          </label>
+        </div>
+      </div>
+
+      <div className="card">
+        <span className="fieldLabel">Firma del cliente</span>
+        <SignaturePad value={job.signature} onSave={(dataUrl) => onUpdate({ signature: dataUrl })} />
+      </div>
+
+      {/* RESUMEN FINANCIERO */}
+      {isCompleted && (
+        <div className="card" style={{background: '#F0DCC9'}}>
+          <span className="fieldLabel"><DollarSign size={14} /> Resumen financiero</span>
+          
+          <div className="quoteItem">
+            <span>Precio cobrado al cliente</span>
+            <input 
+              type="number" 
+              value={financiero.precioCobrado || ""} 
+              onChange={(e) => setFinanciero({...financiero, precioCobrado: e.target.value})}
+              placeholder="0"
+              style={{width: 120, textAlign: 'right', padding: '4px 8px', border: '1px solid #EADFCF', borderRadius: 6}}
+            />
+          </div>
+          
+          <div className="quoteItem">
+            <span>− Repuestos/material (costo real)</span>
+            <input 
+              type="number" 
+              value={financiero.repuestosCosto || ""} 
+              onChange={(e) => setFinanciero({...financiero, repuestosCosto: e.target.value})}
+              placeholder="0"
+              style={{width: 120, textAlign: 'right', padding: '4px 8px', border: '1px solid #EADFCF', borderRadius: 6}}
+            />
+          </div>
+          
+          <div className="quoteItem">
+            <span>− Traslado (metro/bus/bencina)</span>
+            <input 
+              type="number" 
+              value={financiero.trasladoCosto || ""} 
+              onChange={(e) => setFinanciero({...financiero, trasladoCosto: e.target.value})}
+              placeholder="0"
+              style={{width: 120, textAlign: 'right', padding: '4px 8px', border: '1px solid #EADFCF', borderRadius: 6}}
+            />
+          </div>
+          
+          <div className="quoteItem">
+            <span>− Mano de obra ({financiero.horasReales || 0}h × $30.000)</span>
+            <input 
+              type="number" 
+              step="0.5"
+              value={financiero.horasReales || ""} 
+              onChange={(e) => setFinanciero({...financiero, horasReales: e.target.value})}
+              placeholder="Horas"
+              style={{width: 120, textAlign: 'right', padding: '4px 8px', border: '1px solid #EADFCF', borderRadius: 6}}
+            />
+          </div>
+          
+          <div className="quoteItem">
+            <span>Método de pago</span>
+            <select 
+              value={financiero.metodoPago} 
+              onChange={(e) => setFinanciero({...financiero, metodoPago: e.target.value})}
+              style={{padding: '4px 8px', border: '1px solid #EADFCF', borderRadius: 6}}
+            >
+              <option value="">Seleccionar...</option>
+              {METODOS_PAGO.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          
+          <div className="quoteItem">
+            <span>Monto pagado</span>
+            <input 
+              type="number" 
+              value={financiero.montoPagado || ""} 
+              onChange={(e) => setFinanciero({...financiero, montoPagado: e.target.value})}
+              placeholder="0"
+              style={{width: 120, textAlign: 'right', padding: '4px 8px', border: '1px solid #EADFCF', borderRadius: 6}}
+            />
+          </div>
+
+          <div className="quoteItem" style={{borderTop: '1px solid #EADFCF', marginTop: 8, paddingTop: 8}}>
+            <strong>Margen bruto</strong>
+            <strong>{fmt(margenBruto)} ({margenPorcentaje}%)</strong>
+          </div>
+          <div className="quoteItem">
+            <span>− Reserva garantía 10%</span>
+            <span>{fmt(reservaGarantia)}</span>
+          </div>
+          <div className="quoteItem">
+            <strong>Margen neto disponible</strong>
+            <strong style={{color: margenNeto > 0 ? '#3F6B45' : '#B5432A'}}>
+              {fmt(margenNeto)}
+            </strong>
+          </div>
+          
+          <button className="btnPrimary" style={{width: '100%', marginTop: 12}} onClick={guardarFinanciero}>
+            <Check size={14} /> Guardar datos financieros
+          </button>
+        </div>
+      )}
+
+      <button className="iconBtn danger wide" onClick={() => confirm("¿Eliminar este trabajo?") && onDelete()}><Trash2 size={14} /> Eliminar trabajo</button>
+    </div>
+  );
+}
+
+function AddInline({ placeholder, onAdd }) {
+  const [v, setV] = useState("");
+  return (
+    <div className="inlineAdd">
+      <input placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && v.trim() && (onAdd(v.trim()), setV(""))} />
+      <button className="iconBtn" onClick={() => { if (v.trim()) { onAdd(v.trim()); setV(""); } }}>Agregar</button>
+    </div>
+  );
+}
+
+function SignaturePad({ value, onSave }) {
+  const canvasRef = useRef(null);
+  const drawing = useRef(false);
+
+  const pos = (e, canvas) => {
+    const r = canvas.getBoundingClientRect();
+    const p = e.touches ? e.touches[0] : e;
+    return { x: p.clientX - r.left, y: p.clientY - r.top };
+  };
+  const start = (e) => { drawing.current = true; draw(e); };
+  const end = () => { drawing.current = false; };
+  const draw = (e) => {
+    if (!drawing.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const { x, y } = pos(e, canvas);
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#1F4B4A";
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  };
+  const clear = () => {
+    const canvas = canvasRef.current;
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    onSave(null);
+  };
+  const save = () => onSave(canvasRef.current.toDataURL("image/png"));
+
+  if (value) {
+    return (
+      <div>
+        <img src={value} alt="Firma" className="signatureImg" />
+        <button className="linkBtn" onClick={clear}>Rehacer firma</button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <canvas
+        ref={canvasRef}
+        width={400}
+        height={140}
+        className="signatureCanvas"
+        onMouseDown={start} onMouseUp={end} onMouseLeave={end} onMouseMove={draw}
+        onTouchStart={start} onTouchEnd={end} onTouchMove={draw}
+      />
+      <div className="formActions">
+        <button className="btnGhost" onClick={clear}><PenLine size={14} /> Limpiar</button>
+        <button className="btnPrimary" onClick={save}>Guardar firma</button>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function DashboardView({ jobs, quotes, clients }) {
+  const trabajosCompletados = jobs.filter(j => j.status === 'completado');
+  const trabajosEsteMes = trabajosCompletados.filter(j => {
+    const d = new Date(j.created_at);
+    const now = new Date();
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+
+  const ingresoTotal = trabajosEsteMes.reduce((s, j) => s + (Number(j.precio_cobrado) || 0), 0);
+  const costoTotal = trabajosEsteMes.reduce((s, j) => s + (Number(j.repuestos_costo) || 0) + (Number(j.traslado_costo) || 0), 0);
+  const horasTotales = trabajosEsteMes.reduce((s, j) => s + (Number(j.horas_reales) || 0), 0);
+  const margenBruto = ingresoTotal - costoTotal - (horasTotales * 30000);
+  const margenPct = ingresoTotal > 0 ? Math.round((margenBruto / ingresoTotal) * 100) : 0;
+  const tarifaHoraReal = horasTotales > 0 ? Math.round((ingresoTotal - costoTotal) / horasTotales) : 0;
+
+  const cotizacionesPendientes = quotes.filter(q => q.estado === 'pendiente').length;
+  const cotizacionesAprobadas = quotes.filter(q => q.estado === 'aprobada').length;
+  const clientesNuevosEsteMes = clients.filter(c => {
+    const d = new Date(c.created_at);
+    const now = new Date();
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+
+  return (
+    <div className="view">
+      <h1 className="viewTitle">Dashboard — Modo Dueño</h1>
+      
+      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12}}>
+        <div className="card" style={{background: '#1F4B4A', color: '#F7EDE2'}}>
+          <div className="muted" style={{color: '#A9C0BE', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1}}>Ingreso este mes</div>
+          <div style={{fontSize: 28, fontWeight: 700, marginTop: 4}}>{fmt(ingresoTotal)}</div>
+        </div>
+        
+        <div className="card" style={{background: '#C1592E', color: '#fff'}}>
+          <div className="muted" style={{color: '#F0DCC9', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1}}>Margen bruto</div>
+          <div style={{fontSize: 28, fontWeight: 700, marginTop: 4}}>{fmt(margenBruto)}</div>
+          <div style={{fontSize: 13, marginTop: 2}}>{margenPct}% del ingreso</div>
+        </div>
+        
+        <div className="card">
+          <div className="muted" style={{fontSize: 11, textTransform: 'uppercase', letterSpacing: 1}}>Trabajos completados</div>
+          <div style={{fontSize: 28, fontWeight: 700, color: '#1F4B4A', marginTop: 4}}>{trabajosEsteMes.length}</div>
+        </div>
+        
+        <div className="card">
+          <div className="muted" style={{fontSize: 11, textTransform: 'uppercase', letterSpacing: 1}}>Tarifa/hora real</div>
+          <div style={{fontSize: 28, fontWeight: 700, color: '#1F4B4A', marginTop: 4}}>{fmt(tarifaHoraReal)}</div>
+          <div className="muted" style={{fontSize: 12}}>Meta: $30.000</div>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="sectionLabel" style={{marginTop: 0}}><TrendingUp size={16} /> Embudo comercial</h3>
+        <div style={{display: 'flex', gap: 16, flexWrap: 'wrap'}}>
+          <div style={{textAlign: 'center', flex: 1, minWidth: 120}}>
+            <div style={{fontSize: 32, fontWeight: 700, color: '#1F4B4A'}}>{clients.length}</div>
+            <div className="muted">Clientes totales</div>
+          </div>
+          <div style={{textAlign: 'center', flex: 1, minWidth: 120}}>
+            <div style={{fontSize: 32, fontWeight: 700, color: '#1F4B4A'}}>{clientesNuevosEsteMes}</div>
+            <div className="muted">Nuevos este mes</div>
+          </div>
+          <div style={{textAlign: 'center', flex: 1, minWidth: 120}}>
+            <div style={{fontSize: 32, fontWeight: 700, color: '#C1592E'}}>{quotes.length}</div>
+            <div className="muted">Cotizaciones totales</div>
+          </div>
+          <div style={{textAlign: 'center', flex: 1, minWidth: 120}}>
+            <div style={{fontSize: 32, fontWeight: 700, color: '#3F6B45'}}>{cotizacionesAprobadas}</div>
+            <div className="muted">Aprobadas</div>
+          </div>
+          <div style={{textAlign: 'center', flex: 1, minWidth: 120}}>
+            <div style={{fontSize: 32, fontWeight: 700, color: '#A8481F'}}>{cotizacionesPendientes}</div>
+            <div className="muted">Pendientes</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="sectionLabel" style={{marginTop: 0}}><Clock size={16} /> Trabajos recientes</h3>
+        {trabajosCompletados.slice(0, 5).map(j => (
+          <div key={j.id} className="rowCard" style={{marginBottom: 6, padding: 10}}>
+            <div>
+              <div className="rowTitle" style={{fontSize: 13}}>{j.client_snapshot?.name || 'Sin nombre'}</div>
+              <div className="muted small">{j.description}</div>
+            </div>
+            <div className="rowRight">
+              <span className="muted small">{fmtDate(j.created_at)}</span>
+              <strong>{fmt(j.precio_cobrado)}</strong>
+            </div>
+          </div>
+        ))}
+        {trabajosCompletados.length === 0 && <p className="muted">Aún no hay trabajos completados.</p>}
+      </div>
+    </div>
+  );
+}
+
+const styles = { root: { minHeight: "100vh", display: "flex", background: "#F7EDE2" } };
+
+const CSS = `
+* { box-sizing: border-box; font-family: 'Sora', system-ui, sans-serif; }
+input, select, textarea { font-family: system-ui, sans-serif; }
+.nav { background:#1F4B4A; display:flex; flex-direction:column; width:220px; padding:20px 14px; position:fixed; top:0; bottom:0; left:0; }
+.brand { display:flex; align-items:center; gap:10px; margin-bottom:28px; padding:0 6px; }
+.brandIcon { width:32px; height:32px; background:#C1592E; border-radius:8px; display:flex; align-items:center; justify-content:center; }
+.brandText { color:#F7EDE2; font-weight:700; font-size:19px; letter-spacing:0.5px; }
+.navLinks { display:flex; flex-direction:column; gap:6px; }
+.navBtn { display:flex; align-items:center; gap:10px; background:none; border:none; color:#A9C0BE; padding:11px 12px; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; text-align:left; }
+.navBtn:hover { background:rgba(247,237,226,0.08); color:#F7EDE2; }
+.navBtnActive { background:#C1592E; color:#fff; }
+.main { flex:1; margin-left:220px; padding:28px 32px 60px; max-width:900px; }
+.toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1F4B4A; color:#F7EDE2; padding:10px 18px; border-radius:20px; font-size:13px; font-weight:600; z-index:50; }
+.view { display:flex; flex-direction:column; gap:16px; }
+.viewHeader { display:flex; justify-content:space-between; align-items:center; }
+.viewTitle { color:#1F4B4A; font-size:24px; font-weight:700; margin:0; }
+.sectionLabel { color:#1F4B4A; font-size:15px; font-weight:700; margin:6px 0 0; }
+.backBtn { background:none; border:none; color:#C1592E; font-weight:600; font-size:13px; cursor:pointer; text-align:left; padding:0; }
+.card { background:#fff; border-radius:16px; padding:18px; border:1px solid #EADFCF; }
+.cardTitle { margin:0 0 4px; color:#1F4B4A; font-size:19px; }
+.muted { color:#7C8C8A; font-size:13px; margin:2px 0; }
+.muted.small { font-size:12px; }
+.searchBar { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid #EADFCF; border-radius:12px; padding:10px 14px; color:#7C8C8A; }
+.searchBar input { border:none; outline:none; flex:1; font-size:14px; background:transparent; }
+.fab { display:flex; align-items:center; gap:6px; background:#C1592E; color:#fff; border:none; border-radius:10px; padding:9px 16px; font-weight:700; font-size:13px; cursor:pointer; }
+.fab:hover { background:#A8481F; }
+.rowCard { display:flex; justify-content:space-between; align-items:center; background:#fff; border:1px solid #EADFCF; border-radius:14px; padding:14px 16px; }
+.rowCard.noBorder { border:none; padding:0; }
+.rowCard.clickable { cursor:pointer; }
+.rowTitle { color:#1F4B4A; font-weight:700; font-size:14.5px; }
+.rowRight { display:flex; align-items:center; gap:10px; color:#1F4B4A; }
+.rowActions { display:flex; align-items:center; gap:8px; }
+.badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; text-transform:capitalize; }
+.badge-pendiente { background:#F0DCC9; color:#A8481F; }
+.badge-aprobada { background:#DCE9DD; color:#3F6B45; }
+.iconBtn { display:flex; align-items:center; gap:5px; background:#F7EDE2; border:none; color:#1F4B4A; font-size:12px; font-weight:700; padding:7px 11px; border-radius:8px; cursor:pointer; }
+.iconBtn:hover { background:#EADFCF; }
+.iconBtn.danger { background:#FBEAE5; color:#B5432A; }
+.iconBtn.approve { background:#E1EFE2; color:#3F6B45; }
+.empty { display:flex; flex-direction:column; align-items:center; gap:10px; padding:40px 20px; text-align:center; color:#7C8C8A; background:#fff; border:1px dashed #EADFCF; border-radius:16px; }
+.formCard { display:flex; flex-direction:column; gap:12px; }
+.field { display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:#1F4B4A; font-weight:700; }
+.field input { font-size:14px; padding:9px 12px; border:1px solid #EADFCF; border-radius:9px; outline:none; color:#333; font-weight:400; }
+.field input:focus { border-color:#C1592E; }
+.formActions { display:flex; justify-content:flex-end; gap:10px; margin-top:4px; }
+.btnGhost { background:none; border:1px solid #EADFCF; color:#1F4B4A; padding:9px 16px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; }
+.btnPrimary { background:#C1592E; border:none; color:#fff; padding:9px 18px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; }
+.btnPrimary:disabled { background:#E0C8B8; cursor:not-allowed; }
+.btnPrimary.wide { width:100%; padding:13px; font-size:14px; }
+.fieldLabel { display:block; font-size:12.5px; color:#1F4B4A; font-weight:700; margin-bottom:8px; }
+.select { width:100%; padding:10px 12px; border:1px solid #EADFCF; border-radius:9px; font-size:14px; color:#333; margin-bottom:8px; }
+.linkBtn { background:none; border:none; color:#C1592E; font-weight:700; font-size:13px; cursor:pointer; padding:0; }
+.itemRow { display:grid; grid-template-columns:1fr 52px 90px 30px; gap:8px; align-items:center; margin-bottom:8px; }
+.itemDesc, .itemQty, .itemPrice { padding:8px 10px; border:1px solid #EADFCF; border-radius:8px; font-size:13.5px; color:#333; }
+.totalRow { display:flex; justify-content:space-between; align-items:center; border-top:1px solid #EADFCF; margin-top:12px; padding-top:12px; color:#1F4B4A; font-size:15px; font-weight:700; }
+.quoteDetail { border-top:1px solid #EADFCF; margin-top:14px; padding-top:14px; }
+.quoteItem { display:flex; justify-content:space-between; align-items:center; font-size:13.5px; color:#333; padding:4px 0; gap: 10px; }
+.quoteActions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.techBar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.techSelect { width:auto; margin:0; padding:8px 12px; }
+.quickAddTech { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.quickAddTech input { padding:8px 12px; border:1px solid #EADFCF; border-radius:9px; font-size:13px; }
+.noteBar { margin-top:-8px; }
+.prefillBox { background:#F7EDE2; border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:2px; }
+.statusBadge.status-asignado { background:#EFE7DA; color:#7C6A4E; }
+.statusBadge.status-en_camino { background:#DCE7EC; color:#2C5B6E; }
+.statusBadge.status-en_proceso { background:#F5E3C7; color:#8A5E1D; }
+.statusBadge.status-completado { background:#DCE9DD; color:#3F6B45; }
+.stepper { display:flex; gap:6px; }
+.stepBtn { flex:1; background:#fff; border:1px solid #EADFCF; color:#B7C4C3; padding:9px 6px; border-radius:9px; font-size:11.5px; font-weight:700; cursor:pointer; }
+.stepDone { background:#F0DCC9; color:#A8481F; border-color:#F0DCC9; }
+.stepActive { background:#C1592E; color:#fff; border-color:#C1592E; }
+.checkRow { display:flex; align-items:center; gap:10px; padding:7px 0; font-size:13.5px; color:#333; }
+.checkRow .checked { text-decoration:line-through; color:#9AA6A5; }
+.inlineAdd { display:flex; gap:8px; margin-top:6px; }
+.inlineAdd input { flex:1; padding:8px 12px; border:1px solid #EADFCF; border-radius:8px; font-size:13px; }
+.photoGrid { display:flex; flex-wrap:wrap; gap:10px; }
+.photoThumb { position:relative; width:76px; height:76px; border-radius:10px; overflow:hidden; }
+.photoThumb img { width:100%; height:100%; object-fit:cover; }
+.photoDelete { position:absolute; top:3px; right:3px; background:rgba(0,0,0,0.55); border:none; color:#fff; border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.photoAdd { width:76px; height:76px; border:1.5px dashed #EADFCF; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#C1592E; cursor:pointer; }
+.signatureCanvas { width:100%; max-width:400px; height:140px; border:1px solid #EADFCF; border-radius:10px; background:#fff; touch-action:none; }
+.signatureImg { max-width:280px; border:1px solid #EADFCF; border-radius:10px; display:block; margin-bottom:8px; }
+.iconBtn.wide { width:100%; justify-content:center; padding:11px; }
+.textareaNotas { width:100%; min-height:80px; padding:10px; border:1px solid #EADFCF; border-radius:8px; font-size:13px; resize:vertical; }
+.tag { background:#F7EDE2; border:1px solid #EADFCF; color:#7C8C8A; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:600; cursor:pointer; }
+.tagActive { background:#C1592E; border:1px solid #C1592E; color:#fff; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:600; cursor:pointer; }
+.tagMini { background:#F0DCC9; color:#A8481F; padding:2px 8px; border-radius:12px; font-size:10px; font-weight:600; }
+
+@media (max-width: 760px) {
+  .nav { flex-direction:row; width:auto; height:64px; top:auto; padding:0 8px; align-items:center; justify-content:space-between; }
+  .brand { margin-bottom:0; }
+  .brandText { display:none; }
+  .navLinks { flex-direction:row; gap:2px; }
+  .navBtn { flex-direction:column; gap:2px; font-size:10px; padding:6px 10px; }
+  .navBtn span { font-size:10px; }
+  .main { margin-left:0; padding:20px 16px 90px; margin-bottom:64px; }
+  .itemRow { grid-template-columns:1fr; }
+  .itemQty, .itemPrice { width:100%; }
+}
+`;
+
+ReactDOM.createRoot(document.getElementById('root')).render(<BrestaCRM />);
+</script>
+</body>
+</html> 
